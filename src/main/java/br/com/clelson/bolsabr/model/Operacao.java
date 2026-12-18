@@ -43,6 +43,9 @@ public class Operacao {
     @Column(name = "valor_taxas", nullable = false, precision = 15, scale = 4)
     private BigDecimal valorTaxas;
 
+    public Operacao() {
+    }
+
     public Operacao(
             @NotNull(message = "A data da operação é obrigatória")
             LocalDate dataPregao,

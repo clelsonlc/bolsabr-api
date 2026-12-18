@@ -20,6 +20,9 @@ public class Nota {
     @Column(name = "valor_total_taxas", nullable = false, precision = 15, scale = 2)
     private BigDecimal valorTotalTaxas;
 
+    public Nota() {
+    }
+
     public Nota(LocalDate data, BigDecimal totalTaxasNota) {
         this.id = data;
         this.valorTotalTaxas = totalTaxasNota;
