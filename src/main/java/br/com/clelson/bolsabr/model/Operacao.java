@@ -2,6 +2,7 @@ package br.com.clelson.bolsabr.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.hibernate.annotations.ColumnDefault;
 
@@ -41,6 +42,27 @@ public class Operacao {
     @ColumnDefault("0.0000")
     @Column(name = "valor_taxas", nullable = false, precision = 15, scale = 4)
     private BigDecimal valorTaxas;
+
+    public Operacao(
+            @NotNull(message = "A data da operação é obrigatória")
+            LocalDate dataPregao,
+            String ticker,
+            @NotNull(message = "O tipo de operação (COMPRA ou VENDA) é obrigatório")
+            TipoOperacao tipoOperacao,
+            @NotNull(message = "A quantidade é obrigatória")
+            @Positive(message = "A quantidade deve ser maior que zero")
+            Integer quantidade,
+            @NotNull(message = "O preço unitário é obrigatório")
+            @Positive(message = "O preço unitário deve ser maior que zero")
+            BigDecimal procoUnitario,
+            BigDecimal valorTaxas) {
+        this.dataOperacao = dataPregao;
+        this.ticker = ticker;
+        this.tipoOperacao = tipoOperacao;
+        this.quantidade = quantidade;
+        this.precoUnitario = procoUnitario;
+        this.valorTaxas = valorTaxas;
+    }
 
     public Long getId() {
         return id;
