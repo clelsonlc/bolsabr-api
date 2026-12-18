@@ -8,9 +8,15 @@ import java.util.List;
 
 public interface OperacaoRepository extends JpaRepository<Operacao, Long> {
 
-    // Busca todas as operações de um pregão específico (usado no rateio da nota e no filtro por data)
     List<Operacao> findByDataOperacao(LocalDate dataOperacao);
 
-    // Opcional, mas muito útil: lista operações ordenadas da mais recente para a mais antiga
     List<Operacao> findAllByOrderByDataOperacaoDescIdDesc();
+
+    // 1. Extrato filtrado por ticker e período (ordenado do mais antigo para o mais recente)
+    List<Operacao> findByTickerAndDataOperacaoBetweenOrderByDataOperacaoAscIdAsc(
+            String ticker, LocalDate dataInicio, LocalDate dataFim
+    );
+
+    // 2. Histórico completo ordenado cronologicamente para cálculo de posição e preço médio
+    List<Operacao> findAllByOrderByDataOperacaoAscIdAsc();
 }
