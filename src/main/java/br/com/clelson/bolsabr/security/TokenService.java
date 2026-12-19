@@ -1,8 +1,8 @@
 package br.com.clelson.bolsabr.security;
 
+import br.com.clelson.bolsabr.config.JwtProperties;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -12,15 +12,15 @@ import java.util.Date;
 @Service
 public class TokenService {
 
-    @Value("${jwt.secret}")
-    private String secret;
+    private final JwtProperties jwtProperties;
 
-    @Value("${jwt.expiration-ms}")
-    private long expirationMs;
+    public TokenService(JwtProperties jwtProperties) {
+        this.jwtProperties = jwtProperties;
+    }
 
     public String gerarToken(String login) {
         Date agora = new Date();
-        Date expiracao = new Date(agora.getTime() + expirationMs);
+        Date expiracao = new Date(agora.getTime() + jwtProperties.expirationMs());
 
         return Jwts.builder()
                 .subject(login)
@@ -40,6 +40,6 @@ public class TokenService {
     }
 
     private SecretKey getChaveAssinatura() {
-        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        return Keys.hmacShaKeyFor(jwtProperties.secret().getBytes(StandardCharsets.UTF_8));
     }
 }
