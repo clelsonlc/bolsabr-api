@@ -1,0 +1,36 @@
+services:
+  services:
+    mysql-db:
+      image: mysql:8.4
+      container_name: bolsabr-mysql
+      restart: unless-stopped
+      environment:
+        MYSQL_DATABASE: bolsa_db
+        MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root123}
+      ports:
+        - "3308:3306" # Porta 3308 no host para não conflitar com seu MySQL local (3306)
+      volumes:
+        - bolsabr_mysql_data:/var/lib/mysql
+      healthcheck:
+        test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:-root123}" ]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+
+    bolsabr-api:
+      build: .
+      container_name: bolsabr-api
+      restart: unless-stopped
+      depends_on:
+        mysql-db:
+          condition: service_healthy
+      ports:
+        - "8080:8080"
+      environment:
+        DB_URL: jdbc:mysql://mysql-db:3306/bolsa_db?createDatabaseIfNotExist=true&serverTimezone=America/Sao_Paulo&allowPublicKeyRetrieval=true&useSSL=false
+        DB_USERNAME: root
+        DB_PASSWORD: ${DB_PASSWORD:-root123}
+        JWT_SECRET: ${JWT_SECRET:-chave-secreta-super-segura-para-desenvolvimento-bolsabr-2026}
+
+  volumes:
+    bolsabr_mysql_data:
