@@ -1,6 +1,7 @@
 package br.com.clelson.bolsabr.model;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -12,59 +13,58 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "operacoes")
 public class Operacao {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
 
-    @NotNull
+    @NotNull(message = "A data da operação é obrigatória")
     @Column(name = "data_operacao", nullable = false)
     private LocalDate dataOperacao;
 
-    @Size(max = 10)
-    @NotNull
+    @NotBlank(message = "O ticker é obrigatório")
+    @Size(max = 10, message = "O ticker deve ter no máximo 10 caracteres")
     @Column(name = "ticker", nullable = false, length = 10)
     private String ticker;
 
+    @NotNull(message = "O tipo de operação é obrigatório")
     @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_operacao", nullable = false, length = 10)
+    @Column(name = "tipo_operacao", nullable = false, length = 15)
     private TipoOperacao tipoOperacao;
 
-    @NotNull
+    @NotNull(message = "A quantidade é obrigatória")
+    @Positive(message = "A quantidade deve ser maior que zero")
     @Column(name = "quantidade", nullable = false)
     private Integer quantidade;
 
-    @NotNull
+    @NotNull(message = "O preço unitário é obrigatório")
+    @Positive(message = "O preço unitário deve ser maior que zero")
     @Column(name = "preco_unitario", nullable = false, precision = 15, scale = 4)
     private BigDecimal precoUnitario;
 
     @NotNull
     @ColumnDefault("0.0000")
     @Column(name = "valor_taxas", nullable = false, precision = 15, scale = 4)
-    private BigDecimal valorTaxas;
+    private BigDecimal valorTaxas = BigDecimal.ZERO;
 
     public Operacao() {
     }
 
     public Operacao(
-            @NotNull(message = "A data da operação é obrigatória")
-            LocalDate dataPregao,
+            LocalDate dataOperacao,
             String ticker,
-            @NotNull(message = "O tipo de operação (COMPRA ou VENDA) é obrigatório")
             TipoOperacao tipoOperacao,
-            @NotNull(message = "A quantidade é obrigatória")
-            @Positive(message = "A quantidade deve ser maior que zero")
             Integer quantidade,
-            @NotNull(message = "O preço unitário é obrigatório")
-            @Positive(message = "O preço unitário deve ser maior que zero")
-            BigDecimal procoUnitario,
-            BigDecimal valorTaxas) {
-        this.dataOperacao = dataPregao;
-        this.ticker = ticker;
+            BigDecimal precoUnitario,
+            BigDecimal valorTaxas
+    ) {
+        this.dataOperacao = dataOperacao;
+        this.ticker = (ticker != null) ? ticker.trim().toUpperCase() : null;
         this.tipoOperacao = tipoOperacao;
         this.quantidade = quantidade;
-        this.precoUnitario = procoUnitario;
-        this.valorTaxas = valorTaxas;
+        this.precoUnitario = precoUnitario;
+        this.valorTaxas = (valorTaxas != null) ? valorTaxas : BigDecimal.ZERO;
     }
 
     public Long getId() {
@@ -88,7 +88,7 @@ public class Operacao {
     }
 
     public void setTicker(String ticker) {
-        this.ticker = ticker;
+        this.ticker = (ticker != null) ? ticker.trim().toUpperCase() : null;
     }
 
     public TipoOperacao getTipoOperacao() {
@@ -120,7 +120,18 @@ public class Operacao {
     }
 
     public void setValorTaxas(BigDecimal valorTaxas) {
-        this.valorTaxas = valorTaxas;
+        this.valorTaxas = (valorTaxas != null) ? valorTaxas : BigDecimal.ZERO;
     }
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Operacao operacao)) return false;
+        return id != null && id.equals(operacao.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
 }

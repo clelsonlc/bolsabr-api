@@ -73,6 +73,50 @@ class RelatorioServiceTest {
     }
 
     @Test
+    @DisplayName("Deve recalcular preço médio com bonificação sem taxas e refletir na custódia e na venda")
+    void deveRecalcularPrecoMedioComBonificacao() {
+        // 1. Arrange
+        // Compra: 100 * 20.00 + 10.00 taxa = 2010.00
+        Operacao compra = new Operacao(
+                LocalDate.of(2026, 12, 1), "ITSA4", TipoOperacao.COMPRA,
+                100, new BigDecimal("20.0000"), new BigDecimal("10.0000")
+        );
+        // Bonificação: 25 * 9.56 = 239.00 -> Total: 125 ações | Custo: 2249.00 | PM = 17.9920
+        Operacao bonificacao = new Operacao(
+                LocalDate.of(2026, 12, 10), "ITSA4", TipoOperacao.BONIFICACAO,
+                25, new BigDecimal("9.5600"), BigDecimal.ZERO
+        );
+        // Venda parcial: 50 * 22.00 - 2.00 taxa = 1098.00 líquido | Custo baixado: 50 * 17.9920 = 899.60 -> Lucro: 198.40
+        Operacao venda = new Operacao(
+                LocalDate.of(2026, 12, 20), "ITSA4", TipoOperacao.VENDA,
+                50, new BigDecimal("22.0000"), new BigDecimal("2.0000")
+        );
+
+        when(operacaoRepository.findAllByOrderByDataOperacaoAscIdAsc())
+                .thenReturn(List.of(compra, bonificacao, venda));
+
+        // 2. Act
+        List<PosicaoAtivoResponse> posicoes = relatorioService.calcularPosicaoCustodia();
+        List<ApuracaoVendaResponse> vendas = relatorioService.apurarResultadoVendas();
+
+        // 3. Assert - Custódia (75 ações restantes a PM 17.9920 = 1349.40)
+        assertEquals(1, posicoes.size());
+        PosicaoAtivoResponse posicaoItsa = posicoes.get(0);
+        assertEquals("ITSA4", posicaoItsa.ticker());
+        assertEquals(75, posicaoItsa.quantidadeAtual());
+        assertEquals(new BigDecimal("17.9920"), posicaoItsa.precoMedio());
+        assertEquals(new BigDecimal("1349.40"), posicaoItsa.custoTotalAquisicao());
+
+        // 3. Assert - Venda usando o PM diluído pela bonificação
+        assertEquals(1, vendas.size());
+        ApuracaoVendaResponse apuracao = vendas.get(0);
+        assertEquals("ITSA4", apuracao.ticker());
+        assertEquals(50, apuracao.quantidadeVendida());
+        assertEquals(new BigDecimal("17.9920"), apuracao.precoMedioNaVenda());
+        assertEquals(new BigDecimal("198.40"), apuracao.lucroOuPrejuizoLiquido());
+    }
+
+    @Test
     @DisplayName("Deve remover ativo da custódia ao zerar posição e reiniciar PM em nova compra futura")
     void deveRemoverAtivoAoZerarPosicao() {
         // Arrange

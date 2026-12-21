@@ -7,7 +7,6 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 @SpringBootApplication
 @ConfigurationPropertiesScan
 public class BolsabrApplication {
-
 	public static void main(String[] args) {
 		SpringApplication.run(BolsabrApplication.class, args);
 	}

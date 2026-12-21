@@ -40,52 +40,29 @@ public class RelatorioService {
     @Transactional(readOnly = true)
     public List<PosicaoAtivoResponse> calcularPosicaoCustodia() {
         List<Operacao> historico = operacaoRepository.findAllByOrderByDataOperacaoAscIdAsc();
-        Map<String, AcumuladorPosicao> mapaPosicoes = new TreeMap<>(); // TreeMap já ordena por Ticker (A-Z)
+        Map<String, AcumuladorPosicao> mapaPosicoes = new TreeMap<>(); // TreeMap já mantém ordenado por Ticker (A-Z)
 
         for (Operacao op : historico) {
             AcumuladorPosicao acc = mapaPosicoes.computeIfAbsent(op.getTicker(), k -> new AcumuladorPosicao());
-
-            if (op.getTipoOperacao() == TipoOperacao.COMPRA) {
-                BigDecimal custoOperacao = op.getPrecoUnitario()
-                        .multiply(BigDecimal.valueOf(op.getQuantidade()))
-                        .add(op.getValorTaxas());
-
-                acc.quantidade += op.getQuantidade();
-                acc.custoTotal = acc.custoTotal.add(custoOperacao);
-            }
-            else if (op.getTipoOperacao() == TipoOperacao.VENDA) {
-                if (acc.quantidade <= 0) {
-                    continue;
-                }
-                BigDecimal precoMedioAtual = acc.custoTotal.divide(
-                        BigDecimal.valueOf(acc.quantidade), 6, RoundingMode.HALF_EVEN
-                );
-                BigDecimal custoBaixado = precoMedioAtual.multiply(BigDecimal.valueOf(op.getQuantidade()));
-
-                acc.quantidade -= op.getQuantidade();
-                acc.custoTotal = acc.quantidade == 0
-                        ? BigDecimal.ZERO
-                        : acc.custoTotal.subtract(custoBaixado);
-            }
+            acc.processar(op);
         }
 
-        // Retorna apenas os papéis com saldo positivo em custódia
         return mapaPosicoes.entrySet().stream()
                 .filter(entry -> entry.getValue().quantidade > 0)
                 .map(entry -> {
                     String ticker = entry.getKey();
                     AcumuladorPosicao acc = entry.getValue();
-                    BigDecimal precoMedio = acc.custoTotal.divide(
-                            BigDecimal.valueOf(acc.quantidade), 4, RoundingMode.HALF_EVEN
-                    );
+                    BigDecimal custoTotal = acc.precoMedio
+                            .multiply(BigDecimal.valueOf(acc.quantidade))
+                            .setScale(2, RoundingMode.HALF_EVEN);
+
                     return new PosicaoAtivoResponse(
                             ticker,
                             acc.quantidade,
-                            precoMedio,
-                            acc.custoTotal.setScale(2, RoundingMode.HALF_EVEN)
+                            acc.precoMedio,
+                            custoTotal
                     );
                 })
-                .sorted(Comparator.comparing(PosicaoAtivoResponse::ticker))
                 .toList();
     }
 
@@ -98,24 +75,18 @@ public class RelatorioService {
         for (Operacao op : historico) {
             AcumuladorPosicao acc = mapaPosicoes.computeIfAbsent(op.getTicker(), k -> new AcumuladorPosicao());
 
-            if (op.getTipoOperacao() == TipoOperacao.COMPRA) {
-                BigDecimal custoOperacao = op.getPrecoUnitario()
-                        .multiply(BigDecimal.valueOf(op.getQuantidade()))
-                        .add(op.getValorTaxas());
-
-                acc.quantidade += op.getQuantidade();
-                acc.custoTotal = acc.custoTotal.add(custoOperacao);
-            } else if (op.getTipoOperacao() == TipoOperacao.VENDA) {
-                BigDecimal precoMedioNaVenda = acc.quantidade > 0
-                        ? acc.custoTotal.divide(BigDecimal.valueOf(acc.quantidade), 6, RoundingMode.HALF_EVEN)
-                        : BigDecimal.ZERO;
+            if (op.getTipoOperacao() == TipoOperacao.VENDA) {
+                BigDecimal precoMedioNaVenda = acc.precoMedio;
 
                 BigDecimal valorLiquidoVenda = op.getPrecoUnitario()
                         .multiply(BigDecimal.valueOf(op.getQuantidade()))
                         .subtract(op.getValorTaxas());
 
-                BigDecimal custoProporcional = precoMedioNaVenda.multiply(BigDecimal.valueOf(op.getQuantidade()));
-                BigDecimal lucroOuPrejuizo = valorLiquidoVenda.subtract(custoProporcional)
+                BigDecimal custoProporcional = precoMedioNaVenda
+                        .multiply(BigDecimal.valueOf(op.getQuantidade()));
+
+                BigDecimal lucroOuPrejuizo = valorLiquidoVenda
+                        .subtract(custoProporcional)
                         .setScale(2, RoundingMode.HALF_EVEN);
 
                 resultados.add(new ApuracaoVendaResponse(
@@ -125,23 +96,39 @@ public class RelatorioService {
                         op.getQuantidade(),
                         op.getPrecoUnitario(),
                         op.getValorTaxas(),
-                        precoMedioNaVenda.setScale(4, RoundingMode.HALF_EVEN),
+                        precoMedioNaVenda,
                         lucroOuPrejuizo
                 ));
-
-                acc.quantidade -= op.getQuantidade();
-                acc.custoTotal = acc.quantidade <= 0
-                        ? BigDecimal.ZERO
-                        : acc.custoTotal.subtract(custoProporcional);
             }
+
+            // Atualiza a posição usando as regras polimórficas do TipoOperacao (COMPRA, VENDA ou BONIFICACAO)
+            acc.processar(op);
         }
 
         return resultados;
     }
 
-    // Classe auxiliar interna para manter o estado acumulado durante o cálculo cronológico
     private static class AcumuladorPosicao {
         int quantidade = 0;
-        BigDecimal custoTotal = BigDecimal.ZERO;
+        BigDecimal precoMedio = BigDecimal.ZERO;
+
+        void processar(Operacao op) {
+            TipoOperacao tipo = op.getTipoOperacao();
+
+            // Evita baixar saldo se houver uma venda órfã sem posição anterior
+            if (tipo == TipoOperacao.VENDA && quantidade <= 0) {
+                return;
+            }
+
+            precoMedio = tipo.calcularNovoPrecoMedio(
+                    quantidade,
+                    precoMedio,
+                    op.getQuantidade(),
+                    op.getPrecoUnitario(),
+                    op.getValorTaxas()
+            );
+
+            quantidade = tipo.calcularNovaQuantidade(quantidade, op.getQuantidade());
+        }
     }
 }

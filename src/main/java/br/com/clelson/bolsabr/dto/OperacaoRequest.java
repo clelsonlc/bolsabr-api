@@ -17,7 +17,7 @@ public record OperacaoRequest(
         @Size(max = 10, message = "O ticker deve ter no máximo 10 caracteres")
         String ticker,
 
-        @NotNull(message = "O tipo de operação (COMPRA ou VENDA) é obrigatório")
+        @NotNull(message = "O tipo de operação é obrigatório")
         TipoOperacao tipoOperacao,
 
         @NotNull(message = "A quantidade é obrigatória")
@@ -27,4 +27,5 @@ public record OperacaoRequest(
         @NotNull(message = "O preço unitário é obrigatório")
         @Positive(message = "O preço unitário deve ser maior que zero")
         BigDecimal precoUnitario
-) {}
+) {
+}

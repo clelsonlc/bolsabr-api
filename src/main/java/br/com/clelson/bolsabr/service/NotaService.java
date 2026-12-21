@@ -4,6 +4,7 @@ import br.com.clelson.bolsabr.dto.NotaRequest;
 import br.com.clelson.bolsabr.dto.NotaResponse;
 import br.com.clelson.bolsabr.model.Nota;
 import br.com.clelson.bolsabr.model.Operacao;
+import br.com.clelson.bolsabr.model.TipoOperacao;
 import br.com.clelson.bolsabr.repository.NotaRepository;
 import br.com.clelson.bolsabr.repository.OperacaoRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -20,6 +21,7 @@ import java.util.List;
 
 @Service
 public class NotaService {
+
     private static final Logger log = LoggerFactory.getLogger(NotaService.class);
     private final NotaRepository notaRepository;
     private final OperacaoRepository operacaoRepository;
@@ -36,9 +38,12 @@ public class NotaService {
             throw new IllegalStateException("Já existe uma nota lançada para o pregão de " + data);
         }
 
-        List<Operacao> operacoes = operacaoRepository.findByDataOperacao(data);
+        // Busca apenas operações de pregão (COMPRA e VENDA), ignorando eventos como BONIFICACAO
+        List<Operacao> operacoes = operacaoRepository
+                .findByDataOperacaoAndTipoOperacaoIn(data, TipoOperacao.tiposRateaveis());
+
         if (operacoes.isEmpty()) {
-            throw new IllegalArgumentException("Não existem operações lançadas na data " + data + " para ratear taxas.");
+            throw new IllegalArgumentException("Não existem operações de pregão lançadas na data " + data + " para ratear taxas.");
         }
 
         // 1. Calcula o volume financeiro total sem arredondamento prévio para manter precisão no rateio
@@ -73,7 +78,7 @@ public class NotaService {
                 .setScale(4, RoundingMode.HALF_EVEN);
         operacaoMaiorValor.setValorTaxas(taxaOperacaoMaiorValor);
 
-        // 5. Salva a nota e atualiza todas as operações na mesma transação
+        // 5. Salva a nota e atualiza todas as operações rateadas na mesma transação
         Nota notaSalva = notaRepository.save(new Nota(data, totalTaxasNota));
         operacaoRepository.saveAll(operacoes);
 
@@ -99,7 +104,8 @@ public class NotaService {
         Nota nota = notaRepository.findById(dataPregao)
                 .orElseThrow(() -> new EntityNotFoundException("Nota não encontrada para o pregão de " + dataPregao));
 
-        List<Operacao> operacoes = operacaoRepository.findByDataOperacao(dataPregao);
+        List<Operacao> operacoes = operacaoRepository
+                .findByDataOperacaoAndTipoOperacaoIn(dataPregao, TipoOperacao.tiposRateaveis());
         BigDecimal volumeTotal = calcularVolumeTotal(operacoes).setScale(2, RoundingMode.HALF_EVEN);
 
         return NotaResponse.fromEntity(nota, operacoes.size(), volumeTotal);
@@ -110,8 +116,9 @@ public class NotaService {
         Nota nota = notaRepository.findById(dataPregao)
                 .orElseThrow(() -> new EntityNotFoundException("Nota não encontrada para o pregão de " + dataPregao));
 
-        // Zera novamente as taxas das operações daquele dia ao reabrir o pregão
-        List<Operacao> operacoes = operacaoRepository.findByDataOperacao(dataPregao);
+        // Zera novamente apenas as taxas das operações rateáveis daquele pregão
+        List<Operacao> operacoes = operacaoRepository
+                .findByDataOperacaoAndTipoOperacaoIn(dataPregao, TipoOperacao.tiposRateaveis());
         operacoes.forEach(op -> op.setValorTaxas(BigDecimal.ZERO));
         operacaoRepository.saveAll(operacoes);
 

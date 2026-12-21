@@ -50,7 +50,8 @@ class NotaServiceTest {
         NotaRequest request = new NotaRequest(data, new BigDecimal("10.00"));
 
         when(notaRepository.existsById(data)).thenReturn(false);
-        when(operacaoRepository.findByDataOperacao(data)).thenReturn(operacoes);
+        when(operacaoRepository.findByDataOperacaoAndTipoOperacaoIn(data, TipoOperacao.tiposRateaveis()))
+                .thenReturn(operacoes);
         when(notaRepository.save(any(Nota.class))).thenAnswer(inv -> inv.getArgument(0));
 
         // 2. Act
@@ -87,13 +88,14 @@ class NotaServiceTest {
     }
 
     @Test
-    @DisplayName("Deve bloquear lançamento de nota quando não houver operações no dia")
+    @DisplayName("Deve bloquear lançamento de nota quando não houver operações rateáveis no dia")
     void deveBloquearNotaSemOperacoes() {
         LocalDate data = LocalDate.of(2026, 12, 18);
         NotaRequest request = new NotaRequest(data, new BigDecimal("15.00"));
 
         when(notaRepository.existsById(data)).thenReturn(false);
-        when(operacaoRepository.findByDataOperacao(data)).thenReturn(List.of());
+        when(operacaoRepository.findByDataOperacaoAndTipoOperacaoIn(data, TipoOperacao.tiposRateaveis()))
+                .thenReturn(List.of());
 
         assertThrows(IllegalArgumentException.class, () -> notaService.lancarNotaERatear(request));
         verify(notaRepository, never()).save(any());
@@ -125,7 +127,8 @@ class NotaServiceTest {
         Operacao op2 = new Operacao(data, "ITSA4", TipoOperacao.COMPRA, 100, new BigDecimal("10.0000"), new BigDecimal("4.0000"));
 
         when(notaRepository.findById(data)).thenReturn(Optional.of(nota));
-        when(operacaoRepository.findByDataOperacao(data)).thenReturn(List.of(op1, op2));
+        when(operacaoRepository.findByDataOperacaoAndTipoOperacaoIn(data, TipoOperacao.tiposRateaveis()))
+                .thenReturn(List.of(op1, op2));
 
         NotaResponse response = notaService.buscarPorDataPregao(data);
 
@@ -146,7 +149,7 @@ class NotaServiceTest {
     }
 
     @Test
-    @DisplayName("Deve zerar as taxas das operações ao excluir a nota do dia")
+    @DisplayName("Deve zerar as taxas das operações rateáveis ao excluir a nota do dia")
     void deveZerarTaxasAoExcluirNota() {
         LocalDate data = LocalDate.of(2026, 12, 18);
         Nota nota = new Nota(data, new BigDecimal("10.00"));
@@ -154,7 +157,8 @@ class NotaServiceTest {
         Operacao op2 = new Operacao(data, "ITSA4", TipoOperacao.COMPRA, 100, new BigDecimal("10.0000"), new BigDecimal("4.0000"));
 
         when(notaRepository.findById(data)).thenReturn(Optional.of(nota));
-        when(operacaoRepository.findByDataOperacao(data)).thenReturn(List.of(op1, op2));
+        when(operacaoRepository.findByDataOperacaoAndTipoOperacaoIn(data, TipoOperacao.tiposRateaveis()))
+                .thenReturn(List.of(op1, op2));
 
         notaService.excluirNota(data);
 

@@ -3,6 +3,7 @@ package br.com.clelson.bolsabr.service;
 import br.com.clelson.bolsabr.dto.OperacaoRequest;
 import br.com.clelson.bolsabr.dto.OperacaoResponse;
 import br.com.clelson.bolsabr.model.Operacao;
+import br.com.clelson.bolsabr.model.TipoOperacao;
 import br.com.clelson.bolsabr.repository.NotaRepository;
 import br.com.clelson.bolsabr.repository.OperacaoRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -30,7 +31,7 @@ public class OperacaoService {
 
     @Transactional
     public OperacaoResponse incluir(OperacaoRequest request) {
-        validarDiaAberto(request.dataOperacao());
+        validarDiaAberto(request.dataOperacao(), request.tipoOperacao());
 
         Operacao operacao = new Operacao(
                 request.dataOperacao(),
@@ -69,11 +70,9 @@ public class OperacaoService {
     public OperacaoResponse atualizar(Long id, OperacaoRequest request) {
         Operacao existente = buscarEntidadePorId(id);
 
-        // Verifica se tanto a data antiga quanto a nova estão abertas (sem nota fechada)
-        validarDiaAberto(existente.getDataOperacao());
-        if (!existente.getDataOperacao().equals(request.dataOperacao())) {
-            validarDiaAberto(request.dataOperacao());
-        }
+        // Verifica se a operação antiga ou a nova afetam algum pregão já fechado
+        validarDiaAberto(existente.getDataOperacao(), existente.getTipoOperacao());
+        validarDiaAberto(request.dataOperacao(), request.tipoOperacao());
 
         existente.setDataOperacao(request.dataOperacao());
         existente.setTicker(request.ticker().trim().toUpperCase());
@@ -81,9 +80,14 @@ public class OperacaoService {
         existente.setQuantidade(request.quantidade());
         existente.setPrecoUnitario(request.precoUnitario());
 
+        // Garante que se uma operação for alterada para BONIFICACAO, eventuais taxas sejam zeradas
+        if (!request.tipoOperacao().participaRateioNota()) {
+            existente.setValorTaxas(BigDecimal.ZERO);
+        }
+
         Operacao atualizada = operacaoRepository.save(existente);
-        log.info("Operação atualizada: id={}, data={}, ticker={}",
-                atualizada.getId(), atualizada.getDataOperacao(), atualizada.getTicker());
+        log.info("Operação atualizada: id={}, data={}, ticker={}, tipo={}",
+                atualizada.getId(), atualizada.getDataOperacao(), atualizada.getTicker(), atualizada.getTipoOperacao());
 
         return OperacaoResponse.fromEntity(atualizada);
     }
@@ -91,11 +95,11 @@ public class OperacaoService {
     @Transactional
     public void excluir(Long id) {
         Operacao existente = buscarEntidadePorId(id);
-        validarDiaAberto(existente.getDataOperacao());
+        validarDiaAberto(existente.getDataOperacao(), existente.getTipoOperacao());
 
         operacaoRepository.delete(existente);
-        log.info("Operação excluída: id={}, data={}, ticker={}",
-                id, existente.getDataOperacao(), existente.getTicker());
+        log.info("Operação excluída: id={}, data={}, ticker={}, tipo={}",
+                id, existente.getDataOperacao(), existente.getTicker(), existente.getTipoOperacao());
     }
 
     private Operacao buscarEntidadePorId(Long id) {
@@ -103,10 +107,10 @@ public class OperacaoService {
                 .orElseThrow(() -> new EntityNotFoundException("Operação não encontrada com ID: " + id));
     }
 
-    private void validarDiaAberto(LocalDate data) {
-        if (notaRepository.existsById(data)) {
+    private void validarDiaAberto(LocalDate data, TipoOperacao tipo) {
+        if (tipo.participaRateioNota() && notaRepository.existsById(data)) {
             throw new IllegalStateException(
-                    "Não é possível alterar ou lançar operações na data " + data + " pois a nota do pregão já foi fechada. Exclua a nota antes."
+                    "Não é possível alterar ou lançar operações de pregão na data " + data + " pois a nota já foi fechada. Exclua a nota antes."
             );
         }
     }
