@@ -32,15 +32,12 @@ class TokenServiceTest {
 
     @Test
     @DisplayName("Deve lançar ExpiredJwtException quando o token estiver expirado")
-    void deveLancarExcecaoParaTokenExpirado() throws InterruptedException {
-        // Arrange: expiração de 1 milissegundo para forçar o vencimento imediato
-        JwtProperties properties = new JwtProperties(CHAVE_TESTE, 1L);
+    void deveLancarExcecaoParaTokenExpirado() {
+        JwtProperties properties = new JwtProperties(CHAVE_TESTE, -1000L);
         TokenService tokenService = new TokenService(properties);
 
         String token = tokenService.gerarToken("clelson");
-        Thread.sleep(10); // Aguarda 10ms para garantir que o token venceu
 
-        // Act & Assert
         assertThrows(ExpiredJwtException.class, () -> tokenService.validarEObterLogin(token));
     }
 

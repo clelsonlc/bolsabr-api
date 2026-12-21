@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jboss.logging.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -14,7 +15,6 @@ import java.io.IOException;
 
 @Component
 public class SecurityFilter extends OncePerRequestFilter {
-
     private final TokenService tokenService;
     private final UsuarioRepository usuarioRepository;
 
@@ -26,22 +26,25 @@ public class SecurityFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
+        try {
+            String header = request.getHeader("Authorization");
 
-        String header = request.getHeader("Authorization");
-
-        if (header != null && header.startsWith("Bearer ")) {
-            String token = header.substring(7);
-            try {
-                String login = tokenService.validarEObterLogin(token);
-                usuarioRepository.findByLogin(login).ifPresent(usuario -> {
-                    var auth = new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities());
-                    SecurityContextHolder.getContext().setAuthentication(auth);
-                });
-            } catch (Exception ignored) {
-                // Token inválido ou expirado: segue sem autenticar e o Spring Security bloqueará com 401/403
+            if (header != null && header.startsWith("Bearer ")) {
+                String token = header.substring(7);
+                try {
+                    String login = tokenService.validarEObterLogin(token);
+                    usuarioRepository.findByLogin(login).ifPresent(usuario -> {
+                        var auth = new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities());
+                        SecurityContextHolder.getContext().setAuthentication(auth);
+                        MDC.put("usuario", login); // <-- Injeta o login no contexto de log da thread
+                    });
+                } catch (Exception ignored) {
+                }
             }
-        }
 
-        filterChain.doFilter(request, response);
+            filterChain.doFilter(request, response);
+        } finally {
+            MDC.clear(); // <-- Obrigatório limpar ao final para não vazar para outra requisição
+        }
     }
 }

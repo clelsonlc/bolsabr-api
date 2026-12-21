@@ -24,7 +24,6 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class OperacaoServiceTest {
-
     @Mock
     private OperacaoRepository operacaoRepository;
 

@@ -11,7 +11,6 @@ import java.util.Date;
 
 @Service
 public class TokenService {
-
     private final JwtProperties jwtProperties;
 
     public TokenService(JwtProperties jwtProperties) {

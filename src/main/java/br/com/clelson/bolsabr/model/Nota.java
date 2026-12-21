@@ -11,7 +11,7 @@ import java.time.LocalDate;
 
 @Entity
 @Table(name = "notas")
-public class Nota {
+public class Nota extends Auditable {
     @Id
     @Column(name = "data_pregao", nullable = false)
     private LocalDate id;
