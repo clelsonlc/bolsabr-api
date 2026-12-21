@@ -52,7 +52,8 @@ public class RelatorioService {
 
                 acc.quantidade += op.getQuantidade();
                 acc.custoTotal = acc.custoTotal.add(custoOperacao);
-            } else if (op.getTipoOperacao() == TipoOperacao.VENDA) {
+            }
+            else if (op.getTipoOperacao() == TipoOperacao.VENDA) {
                 if (acc.quantidade <= 0) {
                     continue;
                 }
@@ -84,6 +85,7 @@ public class RelatorioService {
                             acc.custoTotal.setScale(2, RoundingMode.HALF_EVEN)
                     );
                 })
+                .sorted(Comparator.comparing(PosicaoAtivoResponse::ticker))
                 .toList();
     }
 

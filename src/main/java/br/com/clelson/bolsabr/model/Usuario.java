@@ -11,7 +11,6 @@ import java.util.List;
 @Entity
 @Table(name = "usuarios")
 public class Usuario implements UserDetails {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -45,4 +44,6 @@ public class Usuario implements UserDetails {
     public String getUsername() { return this.login; }
 
     public Long getId() { return id; }
+
+    public String getRole() { return role; }
 }

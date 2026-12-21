@@ -14,7 +14,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/relatorios")
 public class RelatorioController {
-
     private final RelatorioService relatorioService;
 
     public RelatorioController(RelatorioService relatorioService) {

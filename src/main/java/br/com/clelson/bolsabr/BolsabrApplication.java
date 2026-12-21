@@ -12,4 +12,3 @@ public class BolsabrApplication {
 		SpringApplication.run(BolsabrApplication.class, args);
 	}
 }
-
