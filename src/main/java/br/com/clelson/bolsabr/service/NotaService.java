@@ -15,14 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Comparator;
+import java.util.List;
 
 @Service
 public class NotaService {
-
     private static final Logger log = LoggerFactory.getLogger(NotaService.class);
-
     private final NotaRepository notaRepository;
     private final OperacaoRepository operacaoRepository;
 
@@ -34,7 +32,6 @@ public class NotaService {
     @Transactional
     public NotaResponse lancarNotaERatear(NotaRequest request) {
         LocalDate data = request.dataPregao();
-
         if (notaRepository.existsById(data)) {
             throw new IllegalStateException("Já existe uma nota lançada para o pregão de " + data);
         }
@@ -44,10 +41,8 @@ public class NotaService {
             throw new IllegalArgumentException("Não existem operações lançadas na data " + data + " para ratear taxas.");
         }
 
-        // 1. Calcula o volume financeiro total do pregão
-        BigDecimal volumeTotal = operacoes.stream()
-                .map(this::calcularVolume)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // 1. Calcula o volume financeiro total sem arredondamento prévio para manter precisão no rateio
+        BigDecimal volumeTotal = calcularVolumeTotal(operacoes);
 
         // 2. Identifica a operação de maior volume financeiro para absorver o resíduo de arredondamento
         Operacao operacaoMaiorValor = operacoes.stream()
@@ -60,7 +55,7 @@ public class NotaService {
         // 3. Calcula o rateio de todas as demais operações primeiro
         for (Operacao op : operacoes) {
             if (op == operacaoMaiorValor) {
-                continue; // Pula a maior operação para preencher por último
+                continue;
             }
 
             BigDecimal volumeOp = calcularVolume(op);
@@ -85,17 +80,11 @@ public class NotaService {
         log.info("Nota lançada e rateada: data={}, totalTaxas={}, qtdOperacoes={}, volumeTotal={}, idMaiorOperacao={}",
                 data, totalTaxasNota, operacoes.size(), volumeTotal, operacaoMaiorValor.getId());
 
-        return new NotaResponse(
-                notaSalva.getDataPregao(),
-                notaSalva.getValorTotalTaxas(),
+        return NotaResponse.fromEntity(
+                notaSalva,
                 operacoes.size(),
                 volumeTotal.setScale(2, RoundingMode.HALF_EVEN)
         );
-    }
-
-    // Método auxiliar privado para evitar repetição da fórmula (quantidade * preço unitário)
-    private BigDecimal calcularVolume(Operacao op) {
-        return op.getPrecoUnitario().multiply(BigDecimal.valueOf(op.getQuantidade()));
     }
 
     @Transactional(readOnly = true)
@@ -103,6 +92,17 @@ public class NotaService {
         return notaRepository.findAll().stream()
                 .map(NotaResponse::fromEntity)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public NotaResponse buscarPorDataPregao(LocalDate dataPregao) {
+        Nota nota = notaRepository.findById(dataPregao)
+                .orElseThrow(() -> new EntityNotFoundException("Nota não encontrada para o pregão de " + dataPregao));
+
+        List<Operacao> operacoes = operacaoRepository.findByDataOperacao(dataPregao);
+        BigDecimal volumeTotal = calcularVolumeTotal(operacoes).setScale(2, RoundingMode.HALF_EVEN);
+
+        return NotaResponse.fromEntity(nota, operacoes.size(), volumeTotal);
     }
 
     @Transactional
@@ -117,5 +117,15 @@ public class NotaService {
 
         notaRepository.delete(nota);
         log.info("Nota excluída e taxas zeradas para o pregão de {}", dataPregao);
+    }
+
+    private BigDecimal calcularVolume(Operacao op) {
+        return op.getPrecoUnitario().multiply(BigDecimal.valueOf(op.getQuantidade()));
+    }
+
+    private BigDecimal calcularVolumeTotal(List<Operacao> operacoes) {
+        return operacoes.stream()
+                .map(this::calcularVolume)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

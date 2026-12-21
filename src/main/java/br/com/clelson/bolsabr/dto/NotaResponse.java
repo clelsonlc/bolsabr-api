@@ -11,13 +11,21 @@ public record NotaResponse(
         Integer quantidadeOperacoesRateadas,
         BigDecimal volumeTotalPregao
 ) {
-    // Método auxiliar para consultas simples da Nota (sem detalhar o rateio)
     public static NotaResponse fromEntity(Nota nota) {
         return new NotaResponse(
                 nota.getDataPregao(),
                 nota.getValorTotalTaxas(),
                 null,
                 null
+        );
+    }
+
+    public static NotaResponse fromEntity(Nota nota, Integer quantidadeOperacoesRateadas, BigDecimal volumeTotalPregao) {
+        return new NotaResponse(
+                nota.getDataPregao(),
+                nota.getValorTotalTaxas(),
+                quantidadeOperacoesRateadas,
+                volumeTotalPregao
         );
     }
 }

@@ -10,13 +10,13 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(EntityNotFoundException.class)
@@ -29,12 +29,32 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(erro);
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
-    public ResponseEntity<ErroResponse> tratarRegraDeNegocio(RuntimeException ex) {
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErroResponse> tratarArgumentoInvalido(IllegalArgumentException ex) {
         ErroResponse erro = new ErroResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 "Regra de Negócio Violada",
                 ex.getMessage()
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(erro);
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErroResponse> tratarConflitoEstado(IllegalStateException ex) {
+        ErroResponse erro = new ErroResponse(
+                HttpStatus.CONFLICT.value(),
+                "Conflito de Recurso",
+                ex.getMessage()
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(erro);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErroResponse> tratarParametroUrlInvalido(MethodArgumentTypeMismatchException ex) {
+        ErroResponse erro = new ErroResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Parâmetro de URL Inválido",
+                "O valor '" + ex.getValue() + "' não é válido para o parâmetro '" + ex.getName() + "'. Use o formato esperado (ex: AAAA-MM-DD)."
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(erro);
     }
